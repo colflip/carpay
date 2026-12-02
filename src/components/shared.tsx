@@ -395,18 +395,20 @@ export function FormSection({
   titleTip,
   action,
   children,
+  iconSize = 14,
 }: {
   icon: LucideIcon;
   title: string;
   titleTip?: ReactNode;
   action?: ReactNode;
   children: ReactNode;
+  iconSize?: number;
 }) {
   return (
     <section className="px-4 py-3 sm:px-5">
       <div className="mb-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-zinc-500 dark:text-zinc-400">
         <div className="flex items-center gap-2">
-          <Icon size={14} strokeWidth={2} aria-hidden />
+          <Icon size={iconSize} strokeWidth={2} aria-hidden />
           <h3 className="text-sm font-medium">{title}</h3>
           {titleTip}
         </div>
@@ -633,7 +635,7 @@ export function SummaryGroup({
   meta,
   children,
   className = '',
-  headerClassName = 'px-4',
+  headerClassName = '',
 }: {
   icon: LucideIcon;
   title: string;
@@ -644,23 +646,27 @@ export function SummaryGroup({
 }) {
   return (
     <div className={`py-3 px-4 ${className}`}>
-      <div className={`flex items-center justify-between gap-3 ${headerClassName}`}>
-        <div className="flex min-w-0 items-center gap-1.5 text-[14px] font-semibold tracking-[0.02em] text-zinc-700 dark:text-zinc-200">
+      <div
+        className={`flex items-center gap-3 ${meta ? 'flex-col-reverse items-end justify-between sm:flex-row sm:items-center sm:justify-between' : 'justify-end'} ${headerClassName}`}
+      >
+        {meta && (
+          <div className="w-full min-w-0 text-left text-[13px] leading-snug text-zinc-500 dark:text-zinc-400 sm:w-auto sm:flex-1">
+            {meta}
+          </div>
+        )}
+        <div className="flex shrink-0 items-center gap-1.5 text-[14px] font-semibold tracking-[0.02em] text-zinc-700 dark:text-zinc-200">
           <Icon
             size={20}
             strokeWidth={1.75}
             aria-hidden
             className="shrink-0 text-zinc-400 dark:text-zinc-500"
           />
-          <span className="truncate">{title}</span>
+          <span>{title}</span>
         </div>
-        {meta && (
-          <span className="min-w-0 truncate text-right text-[13px] text-zinc-500 dark:text-zinc-400">
-            {meta}
-          </span>
-        )}
       </div>
-      <div className="mt-1.5 space-y-1">{children}</div>
+      <div className="mt-1.5 border-t border-zinc-200 pt-1.5 dark:border-zinc-700/70">
+        <div className="space-y-1">{children}</div>
+      </div>
     </div>
   );
 }

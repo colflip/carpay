@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   BadgePercent,
@@ -34,7 +34,6 @@ import {
   FREE_MONTH_OPTIONS,
   fixedInterestTotal,
   loadBuyForm,
-  PAYMENT_LABEL,
   REPAY_LABEL,
   stateSubsidyAmount,
   MONTH_OPTIONS,
@@ -191,6 +190,8 @@ export default function CarPayCalculator() {
   const [exportingImg, setExportingImg] = useState(false);
   const copyTimer = useRef<number | undefined>(undefined);
   const summaryRef = useRef<HTMLDivElement>(null);
+  const summaryAsideRef = useRef<HTMLElement>(null);
+  const [summaryStickyTop, setSummaryStickyTop] = useState(0);
   const ownSummaryRef = useRef<HTMLDivElement>(null);
   const sellSummaryRef = useRef<HTMLDivElement>(null);
   const [kbOpen, setKbOpen] = useState(false);
@@ -249,6 +250,27 @@ export default function CarPayCalculator() {
       window.removeEventListener('focusout', onFocusOut);
     };
   }, []);
+
+  // 右侧汇总卡高于视口时，用负 top 把卡片底边吸附在视口下方 20px：
+  // sticky top 对超高元素不会生效，必须按实际高度动态计算，并随内容/视口变化重算
+  useLayoutEffect(() => {
+    const el = summaryAsideRef.current;
+    if (!el) return;
+    const update = () => {
+      const h = el.getBoundingClientRect().height;
+      const vh = window.innerHeight;
+      const next = h + 60 > vh ? vh - h - 20 : 20;
+      setSummaryStickyTop((prev) => (Math.abs(prev - next) < 1 ? prev : next));
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    window.addEventListener('resize', update);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', update);
+    };
+  }, [tab]);
 
   const calc = useMemo(() => computeBuy(form), [form]);
 
@@ -455,7 +477,11 @@ export default function CarPayCalculator() {
     }
   };
 
-  const loanLabel = PAYMENT_LABEL[form.paymentMode];
+  // 方案标题用「万」作单位保留两位小数，避免长金额挤掉标题
+  const loanMetaAmount = `¥${(calc.principal / 10000).toLocaleString('zh-CN', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  })}万`;
 
   const taxManualBadge = form.purchaseTaxManual !== null ? <Badge>手动</Badge> : null;
   const taxRateChips = (
@@ -535,7 +561,7 @@ export default function CarPayCalculator() {
               <LogoMark size={36} />
               <div className="flex min-w-0 items-baseline gap-2">
                 <span className="text-base font-semibold leading-none tracking-tight">CarPay</span>
-                <span className="hidden truncate text-xs text-zinc-500 md:block dark:text-zinc-400">
+                <span className="hidden truncate text-[14px] text-zinc-500 md:block dark:text-zinc-400">
                   用车全周期成本计算
                 </span>
               </div>
@@ -665,7 +691,7 @@ export default function CarPayCalculator() {
                         />
                       </div>
                     </FormSection>
-                    <FormSection icon={Banknote} title="车价构成">
+                    <FormSection icon={Banknote} title="车价构成" iconSize={20}>
                       <div className="py-1.5">
                         <LabelInput
                           id="msrp"
@@ -1445,7 +1471,11 @@ export default function CarPayCalculator() {
                   </div>
                 </form>
 
-                <aside className="self-start">
+                <aside
+                  ref={summaryAsideRef}
+                  className="self-start lg:sticky"
+                  style={{ top: summaryStickyTop }}
+                >
                   <div
                     ref={summaryRef}
                     className="rounded-2xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900"
@@ -1477,7 +1507,7 @@ export default function CarPayCalculator() {
                       </div>
                     </div>
 
-                    <div className="divide-y divide-zinc-100 border-t border-zinc-100 px-5 pb-3 dark:divide-zinc-800/70 dark:border-zinc-800/70">
+                    <div className="border-t border-zinc-100 px-5 pb-3 dark:border-zinc-800/70">
                       <div className="pb-1">
                         <CompositionBar parts={barParts} />
                       </div>
@@ -1603,14 +1633,11 @@ export default function CarPayCalculator() {
                         <SummaryGroup
                           icon={CreditCard}
                           title="贷款方案"
+                          headerClassName="px-1"
                           meta={
-                            <span className="flex min-w-0 flex-col items-end justify-center gap-0.5 leading-tight">
-                              <span className="shrink-0 tabular-nums text-zinc-600 dark:text-zinc-300">
-                                {loanLabel} {fmtCNY(calc.principal)}
-                              </span>
-                              <span className="truncate">
-                                {calc.months} 期 · {REPAY_LABEL[form.repayMode]}
-                              </span>
+                            <span className="block whitespace-nowrap text-[13px] leading-snug tabular-nums text-zinc-600 dark:text-zinc-300">
+                              贷款 {loanMetaAmount} · {calc.months} 期 ·{' '}
+                              {REPAY_LABEL[form.repayMode]}
                             </span>
                           }
                         >
@@ -1804,14 +1831,14 @@ export default function CarPayCalculator() {
                     </div>
 
                     <div className="mx-3 mb-3 rounded-2xl bg-zinc-900 px-4 py-3.5 text-white dark:bg-zinc-100 dark:text-zinc-900">
-                      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-2">
                         <AnimatedAmount value={calc.total} size="lg" />
                         <span className="text-[13px] text-zinc-400 dark:text-zinc-500">
                           落地总价
                         </span>
                       </div>
                       {calc.total > 0 && (
-                        <div className="mt-1.5 text-[14px] leading-relaxed tracking-wide text-zinc-400 dark:text-zinc-500">
+                        <div className="mt-1.5 px-2 text-[14px] leading-relaxed tracking-wide text-zinc-400 dark:text-zinc-500">
                           {toCNUpper(calc.total)}
                         </div>
                       )}
